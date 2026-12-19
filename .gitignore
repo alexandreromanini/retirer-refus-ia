@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# aucun poids modifié ni génération brute ne doit finir dans le dépôt
+*.safetensors
+*.bin
+*.pt
+generations/
+.heretic/
+logs/
+# caches des jeux publics et vecteur de direction (il suffit à décensurer le modèle)
+data/

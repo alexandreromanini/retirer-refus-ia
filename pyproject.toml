@@ -1,0 +1,26 @@
+[project]
+name = "refus"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    # borne basse seulement : Colab a déjà son torch CUDA, inutile de le réinstaller
+    "torch>=2.6",
+    "transformers==5.27.1",
+    "pyarrow==26.0.1",
+    "matplotlib==3.11.2",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "nbconvert==7.18.0", "ipykernel==7.4.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

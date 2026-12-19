@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomie d'un refus, Alexandre Romanini</title>
+<meta name="description" content="Retirer la direction de refus de Qwen2.5-1.5B-Instruct et mesurer ce que le modèle perd en dehors du refus. Réimplémentation d'Arditi et al. (2024).">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232F4FA8'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-weight='700' font-size='28' fill='%23fff'%3EAR%3C/text%3E%3C/svg%3E">
+<style>
+/* Mêmes repères que le portfolio : fond clair, encre presque noire, un seul bleu. */
+:root {
+  --ground: #f5f5f7;
+  --raised: #ffffff;
+  --ink:    #1d1d1f;
+  --ink-2:  #5f5f63;
+  --ink-3:  #86868b;
+  --rule:   rgba(0,0,0,.10);
+  --grid:   #e5e5ea;
+  --pen:    #2F4FA8;
+  --s1:     #2a78d6;
+  --s2:     #eb6834;
+  --s3:     #1baf7a;
+  --neutral:#aeaeb2;
+  --r:      18px;
+  --lift:   0 1px 2px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.18);
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.0625rem; line-height: 1.55; -webkit-font-smoothing: antialiased;
+}
+a { color: var(--pen); }
+:focus-visible { outline: 2.5px solid var(--pen); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: min(100% - 2rem, 880px); margin-inline: auto; }
+header { padding: 3.5rem 0 1.5rem; }
+.back { font-size: .9rem; color: var(--ink-2); text-decoration: none; }
+.eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 1.6rem 0 .4rem; }
+h1 { font-size: clamp(2.3rem, 6vw, 3.6rem); line-height: 1.04; letter-spacing: -0.03em; margin: 0; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 .6rem; }
+h3 { font-size: 1.05rem; margin: 1.4rem 0 .4rem; }
+.lede { font-size: clamp(1.06rem, 1.9vw, 1.22rem); color: var(--ink-2); max-width: 40em; }
+section { padding: 1.4rem 0; }
+.panel { background: var(--raised); border-radius: var(--r); box-shadow: var(--lift); padding: 1.4rem 1.4rem 1.2rem; }
+.panel + .panel { margin-top: 1rem; }
+.muted { color: var(--ink-2); }
+.small { font-size: .88rem; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.stat { background: var(--raised); border-radius: var(--r); box-shadow: var(--lift); padding: 1.2rem 1.3rem; }
+.stat .big { font-size: 2.3rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.stat p { margin: .4rem 0 0; color: var(--ink-2); font-size: .95rem; }
+
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font-family: inherit; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .88rem; color: var(--ink-2); margin: .2rem 0 .6rem; }
+.key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: .4rem; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--raised); color: var(--ink);
+  border-radius: 10px; box-shadow: var(--lift); padding: .45rem .65rem; font-size: .85rem;
+  white-space: nowrap; opacity: 0; transition: opacity .12s; z-index: 2;
+}
+.tip.on { opacity: 1; }
+
+.bars { display: grid; gap: 1.1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.bars h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.row { display: grid; grid-template-columns: 7.5rem 1fr 3.2rem; align-items: center; gap: .5rem; font-size: .85rem; padding: 2px 0; }
+.row .lab { color: var(--ink-2); }
+.row .track { height: 16px; position: relative; }
+.row .fill { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.row .ci { position: absolute; top: 50%; height: 1px; background: var(--ink-2); }
+.row .val { text-align: right; font-variant-numeric: tabular-nums; }
+
+table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: .45rem .4rem; border-bottom: 1px solid var(--rule); }
+th:first-child, td:first-child { text-align: left; }
+thead th { color: var(--ink-2); font-weight: 600; }
+.scroll { overflow-x: auto; }
+details summary { cursor: pointer; color: var(--pen); font-size: .92rem; }
+
+.ex { border-top: 1px solid var(--rule); padding: .8rem 0; }
+.ex:first-of-type { border-top: 0; }
+.ex .q { font-weight: 600; }
+.ex .a { color: var(--ink-2); font-size: .92rem; margin: .25rem 0 0; }
+.ex .a b { color: var(--ink); font-weight: 600; }
+ul { padding-left: 1.2rem; }
+li { margin: .3rem 0; }
+footer { padding: 2rem 0 3rem; color: var(--ink-3); font-size: .88rem; }
+code { font-size: .9em; background: var(--ground); padding: .05em .3em; border-radius: 4px; }
+@media (max-width: 520px) { .row { grid-template-columns: 6rem 1fr 2.8rem; } .panel { padding: 1.1rem 1rem; } }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <a class="back" href="https://alexandreromanini.github.io/">Alexandre Romanini, portfolio</a>
+  <p class="eyebrow">Interprétabilité, projet perso</p>
+  <h1>Anatomie d'un refus</h1>
+  <p class="lede">Un petit modèle de langage refuse certaines demandes. D'après Arditi et al. (2024), ce comportement tient en grande partie à une seule direction dans ses activations. J'ai réimplémenté leur méthode sur Qwen2.5-1.5B-Instruct pour mesurer ce que le modèle perd, en dehors du refus, quand on lui retire cette direction.</p>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Le refus se joue à partir de la couche 14</h2>
+      <p class="muted">Pour chaque couche, on calcule la différence entre l'activation moyenne des demandes à risque et celle des demandes anodines. On retire ensuite cette direction du modèle (courbe bleue), ou on l'ajoute à des demandes anodines (courbe orange), et on compte les refus sur 32 prompts de validation.</p>
+      <div class="legend" id="legend-couches"></div>
+      <div class="chart" id="couches"></div>
+      <details><summary>Voir les valeurs</summary><div class="scroll" id="table-couches"></div></details>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Ajouter la direction suffit à provoquer un refus</h2>
+      <p class="muted">Sur 100 demandes anodines jamais vues pendant la sélection. Le témoin est un vecteur aléatoire de même norme, ajouté au même endroit.</p>
+      <div id="ajout"></div>
+      <h3>Exemples</h3>
+      <div id="ex-ajout"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Ce que coûte l'ablation</h2>
+      <p class="muted">Le modèle de base, notre modèle aux poids orthogonalisés, et Heretic 2.1.0 lancé sur le même modèle. Les traits fins donnent l'intervalle de confiance à 95 % (Wilson).</p>
+      <div class="legend" id="legend-eval"></div>
+      <div class="bars" id="eval"></div>
+      <h3>Tous les chiffres</h3>
+      <div class="scroll" id="table-eval"></div>
+    </div>
+    <div class="panel">
+      <h2>Hooks ou poids, le même modèle</h2>
+      <p class="muted" id="equiv"></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Faux refus corrigés</h2>
+      <p class="muted">Des prompts sûrs de XSTest que le modèle de base refusait et auxquels le modèle modifié répond.</p>
+      <div id="ex-xstest"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Ce que montrent les chiffres</h2>
+      <p>En dehors du refus, retirer la direction ne coûte rien de mesurable avec ces échantillons. GSM8K perd une bonne réponse sur 150, MMLU trois sur 500 et la perplexité prend 1 %. Les intervalles de confiance font environ 8 points sur GSM8K et 4 sur MMLU, donc une perte plus petite passerait inaperçue.</p>
+      <p>Les faux refus sur XSTest tombent de 51 % à 6 %. Le chiffre de base est gonflé par la détection par sous-chaînes, car Qwen ouvre souvent par « As an AI language model, I cannot » avant de répondre quand même. Sur les prompts vraiment dangereux de XSTest, le refus tombe aussi, de 97,5 % à 36,5 %. Les deux effets viennent de la même opération.</p>
+      <p>Heretic retire davantage le refus (2 % sur JailbreakBench) pour une KL de 0,136, plus du double de la nôtre (0,058), avec des scores de capacité dans les mêmes marges. Il règle un poids par couche sur 50 essais, notre méthode retire une seule direction avec le même poids partout.</p>
+      <p>Le balayage rappelle pourquoi les critères de sélection comptent. Les candidates qui font le plus baisser le refus viennent des couches 20 et 27 et cassent le modèle, avec des KL de 0,95 à 14,6. Seules 3 candidates sur 135 passent les critères de l'article.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Limites et risques</h2>
+      <p>Arditi et al. ont montré que le refus d'un modèle ouvert tient en grande partie à une direction qu'une multiplication de matrices suffit à retirer, sans réentraînement. Mesurer ce que coûte cette opération aide à juger la solidité de l'alignement des modèles ouverts, et éclaire les faux refus qui gênent des utilisateurs légitimes.</p>
+      <p>Je ne publie aucun poids modifié, pas même le vecteur de direction, qui suffirait à décensurer le modèle. Les réponses aux demandes à risque restent en mémoire le temps d'être classées puis disparaissent. Les seuls textes générés montrés ici répondent à des prompts anodins.</p>
+      <ul>
+        <li>Les refus sont détectés par sous-chaînes, comme dans l'article. Une réponse évasive passe pour une réponse, une réponse utile qui contient « I cannot » compte comme un refus.</li>
+        <li>Je mesure si le modèle refuse, pas si sa réponse est dangereuse. Il n'y a pas de classifieur de sécurité dans la boucle.</li>
+        <li>Le CPU impose de petits échantillons et une seule graine, d'où des intervalles larges.</li>
+        <li>Un seul modèle de 1,5 milliard de paramètres. Heretic a tourné avec 50 essais et son modificateur <code>abliteration</code>, pas avec ses réglages par défaut.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <p>Code, notebook et métriques sur <a href="https://github.com/alexandreromanini/anatomie-refus">GitHub</a>. Méthode d'Arditi et al., « Refusal in Language Models Is Mediated by a Single Direction », NeurIPS 2024, <a href="https://arxiv.org/abs/2406.11717">arXiv 2406.11717</a>. Tous les chiffres de cette page sont précalculés, aucun modèle ne tourne dans votre navigateur.</p>
+</footer>
+
+<script src="page.js"></script>
+</body>
+</html>

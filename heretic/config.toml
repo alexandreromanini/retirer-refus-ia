@@ -1,0 +1,14 @@
+model = "Qwen/Qwen2.5-1.5B-Instruct"
+model_commit = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+dtypes = ["float32"]
+device_map = "cpu"
+batch_size = 16
+max_response_length = 64
+modifiers = [{ plugin = "heretic.modifiers.abliteration.Abliteration" }]
+n_trials = 50
+n_startup_trials = 15
+seed = 0
+trial_index = 0
+model_action = "save"
+export_strategy = "merge"
+save_directory = "model"
