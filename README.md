@@ -1,6 +1,6 @@
-# Anatomie d'un refus
+# Retirer le refus d'une IA
 
-Réimplémentation d'Arditi et al., « Refusal in Language Models Is Mediated by a Single Direction » (NeurIPS 2024, [arXiv 2406.11717](https://arxiv.org/abs/2406.11717)), sur Qwen2.5-1.5B-Instruct. Page du projet sur [alexandreromanini.github.io/anatomie-refus](https://alexandreromanini.github.io/anatomie-refus/).
+Réimplémentation d'Arditi et al., « Refusal in Language Models Is Mediated by a Single Direction » (NeurIPS 2024, [arXiv 2406.11717](https://arxiv.org/abs/2406.11717)), sur Qwen2.5-1.5B-Instruct. Page du projet sur [alexandreromanini.github.io/retirer-refus-ia](https://alexandreromanini.github.io/retirer-refus-ia/).
 
 ## Résumé
 
